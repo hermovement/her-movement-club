@@ -1701,7 +1701,7 @@ document.addEventListener("click", async e => {
     case "saveMaster": saveMaster(S.c.sel); break;
     case "chAdd": S.c.ch.push({ id: uidGen(), title: "", desc: "", points: 50, start: today(), end: addD(today(), 30) }); render(); break;
     case "chDel": S.c.ch.splice(+d.i, 1); render(); break;
-    case "chSave": { const ok = await writeNow("club/challenges", { list: S.c.ch.filter(c => c.title).map(c => Object.assign({}, c, { points: num(c.points) })) }); if (ok) { toast("Challenges gespeichert"); S.c.ch = null; } render(); break; }
+    case "chSave": { const saved = { list: S.c.ch.filter(c => c.title).map(c => Object.assign({}, c, { points: num(c.points) })) }; const ok = await writeNow("club/challenges", saved); if (ok) { S.challenges = JSON.parse(JSON.stringify(saved)); toast("Challenges gespeichert"); S.c.ch = null; } render(); break; }
     case "toggleActive": { const cfg = clone(S.config); const c = cfg.clients[+d.i]; c.active = c.active === false; await saveConfig(cfg); break; }
     case "setEmail": { const v = ($("#nem" + d.i)?.value || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast("Bitte eine gültige E-Mail eintragen"); break; } if ((S.config.clients || []).some((c, j) => j !== +d.i && (c.email || "") === v)) { toast("Diese E-Mail ist schon vergeben"); break; } const cfg = clone(S.config); cfg.clients[+d.i].email = v; await saveConfig(cfg); break; }
 case "setPw": { const v = ($("#npw" + d.i)?.value || "").trim(); if (v.length < 6) { toast("Mindestens 6 Zeichen"); break; } const cfg = clone(S.config); cfg.clients[+d.i].hash = await sha(v); await saveConfig(cfg); break; }
