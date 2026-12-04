@@ -18,21 +18,27 @@ draft = function (key) {
   return d;
 };
 
+function v9Merge(key) {
+  const d = S.c.draft[key], base = S.c.draftBase[key];
+  if (!d || !base || !S.c.masters[key]) return;
+  const b = JSON.parse(base), merged = v9Full(key);
+  new Set([...Object.keys(d), ...Object.keys(b)]).forEach(k => {
+    if (k === "rev" || k === "key") return;
+    if (JSON.stringify(d[k]) !== JSON.stringify(b[k])) merged[k] = clone(d[k]);
+  });
+  S.c.draft[key] = merged;
+}
+function v9Rebase(key) { const m = S.c.draft[key]; if (m && S.c.masters[key]?.rev === m.rev) { S.c.draftBase[key] = JSON.stringify(m); S.c.draftRev[key] = m.rev; } }
 const _saveMasterV9 = saveMaster;
 saveMaster = async function (key) {
   if (!S.c.msLoaded) { toast("Einen Moment bitte, die Daten laden noch."); return; }
-  const d = S.c.draft[key], base = S.c.draftBase[key];
-  if (d && base && S.c.masters[key]) {
-    const b = JSON.parse(base), merged = v9Full(key);
-    new Set([...Object.keys(d), ...Object.keys(b)]).forEach(k => {
-      if (k === "rev" || k === "key") return;
-      if (JSON.stringify(d[k]) !== JSON.stringify(b[k])) merged[k] = clone(d[k]);
-    });
-    S.c.draft[key] = merged;
-  }
-  await _saveMasterV9(key);
-  const m = S.c.draft[key];
-  if (m && S.c.masters[key]?.rev === m.rev) { S.c.draftBase[key] = JSON.stringify(m); S.c.draftRev[key] = m.rev; }
+  v9Merge(key); await _saveMasterV9(key); v9Rebase(key);
+};
+// Eigener Plan (automatisches Speichern) genauso schützen
+const _quietSaveSelfV9 = quietSaveSelf;
+quietSaveSelf = async function () {
+  if (!S.c.msLoaded || !S.c.draft.__lisa) return;
+  v9Merge("__lisa"); await _quietSaveSelfV9(); v9Rebase("__lisa");
 };
 
 const _doRenderV9 = doRender;
