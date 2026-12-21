@@ -22,7 +22,7 @@ doRender = function () {
 const _coachTrainPlanV12 = coachTrainPlan;
 coachTrainPlan = function (key) {
   const h = _coachTrainPlanV12(key); const nx = S.c.masters?.[key]?.planNext; if (!nx) return h;
-  return `<section class="card" style="border-color:var(--gold)"><div class="eyebrow">Liegt bereit</div><h3>${esc(nx.title || "Neuer Trainingsplan")}</h3><p class="small">${(nx.exercises || []).length} Übungen. Die Kundin sieht schon jetzt den Reiter „${esc(v12Label(nx))}“ mit dem Startdatum, die Übungen erscheinen am ${fmt(nx.from)}. Der jetzige Plan bleibt dann als Reiter „${esc(nx.archiveTitle || "Früherer Plan")}“ im Training erreichbar.</p></section>` + h;
+  return `<section class="card" style="border-color:var(--gold)"><div class="eyebrow">Liegt bereit</div><h3>${esc(nx.title || "Neuer Trainingsplan")}</h3><p class="small">${(nx.exercises || []).length} Übungen. Die Kundin sieht ${nx.showFrom && today() < nx.showFrom ? "ab " + fmt(nx.showFrom) : "schon jetzt"} den Reiter „${esc(v12Label(nx))}“ mit dem Startdatum, die Übungen erscheinen am ${fmt(nx.from)}. Der jetzige Plan bleibt dann als Reiter „${esc(nx.archiveTitle || "Früherer Plan")}“ im Training erreichbar.</p></section>` + h;
 };
 
 // ---------- 2) Monats-Reiter ----------
@@ -33,7 +33,7 @@ function v12Label(p) {
   return t || "Plan";
 }
 const v12Arch = () => (inbox().planArchive || []).map((p, i) => ({ p, i })).filter(x => (x.p.exercises || []).length);
-const v12Next = () => { const nx = inbox().planNext; return nx && nx.from && today() < nx.from && (nx.exercises || []).length ? nx : null; };
+const v12Next = () => { const nx = inbox().planNext; return nx && nx.from && today() < nx.from && (!nx.showFrom || today() >= nx.showFrom) && (nx.exercises || []).length ? nx : null; };
 const v12Sel = () => { const i = S.planSel; if (i == null || i === "next") return null; const p = (inbox().planArchive || [])[i]; return p && (p.exercises || []).length ? p : null; };
 function v12Tabs() {
   const ar = v12Arch(), nx = v12Next(); if (!ar.length && !nx) return "";
