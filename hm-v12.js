@@ -22,7 +22,7 @@ doRender = function () {
 const _coachTrainPlanV12 = coachTrainPlan;
 coachTrainPlan = function (key) {
   const h = _coachTrainPlanV12(key); const nx = S.c.masters?.[key]?.planNext; if (!nx) return h;
-  return `<section class="card" style="border-color:var(--gold)"><div class="eyebrow">Liegt bereit</div><h3>${esc(nx.title || "Neuer Trainingsplan")}</h3><p class="small">${(nx.exercises || []).length} Übungen. Wird am ${fmt(nx.from)} automatisch aktiv. Der jetzige Plan bleibt dann als Reiter „${esc(nx.archiveTitle || "Früherer Plan")}“ im Training erreichbar.</p></section>` + h;
+  return `<section class="card" style="border-color:var(--gold)"><div class="eyebrow">Liegt bereit</div><h3>${esc(nx.title || "Neuer Trainingsplan")}</h3><p class="small">${(nx.exercises || []).length} Übungen. Die Kundin sieht schon jetzt den Reiter „${esc(v12Label(nx))}“ mit dem Startdatum, die Übungen erscheinen am ${fmt(nx.from)}. Der jetzige Plan bleibt dann als Reiter „${esc(nx.archiveTitle || "Früherer Plan")}“ im Training erreichbar.</p></section>` + h;
 };
 
 // ---------- 2) Monats-Reiter ----------
@@ -33,16 +33,22 @@ function v12Label(p) {
   return t || "Plan";
 }
 const v12Arch = () => (inbox().planArchive || []).map((p, i) => ({ p, i })).filter(x => (x.p.exercises || []).length);
-const v12Sel = () => { const i = S.planSel; if (i == null) return null; const p = (inbox().planArchive || [])[i]; return p && (p.exercises || []).length ? p : null; };
+const v12Next = () => { const nx = inbox().planNext; return nx && nx.from && today() < nx.from && (nx.exercises || []).length ? nx : null; };
+const v12Sel = () => { const i = S.planSel; if (i == null || i === "next") return null; const p = (inbox().planArchive || [])[i]; return p && (p.exercises || []).length ? p : null; };
 function v12Tabs() {
-  const ar = v12Arch(); if (!ar.length) return "";
+  const ar = v12Arch(), nx = v12Next(); if (!ar.length && !nx) return "";
   const cur = inbox().plan || {}, sel = S.planSel;
   const chip = (lbl, i, on, sub) => `<button class="chip ${on ? "on" : ""}" data-act="v12Plan" data-i="${i}" style="flex:none">${esc(lbl)}${sub ? ` <span class="tiny" style="opacity:.7">${sub}</span>` : ""}</button>`;
-  return `<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:2px">${chip(v12Label(cur), "", sel == null, "aktuell")}${ar.slice().reverse().map(x => chip(v12Label(x.p), x.i, sel === x.i, "")).join("")}</div>`;
+  return `<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:2px">${nx ? chip(v12Label(nx), "next", sel === "next", "ab " + fmt(nx.from, { day: "2-digit", month: "2-digit" })) : ""}${chip(v12Label(cur), "", sel == null, "aktuell")}${ar.slice().reverse().map(x => chip(v12Label(x.p), x.i, sel === x.i, "")).join("")}</div>`;
 }
 const _trainV12 = VIEWS.training;
 VIEWS.training = () => {
-  const ib = inbox(), arch = v12Sel(); if (S.planSel != null && !arch) S.planSel = null;
+  const ib = inbox(), arch = v12Sel(), nx = v12Next(); if (S.planSel === "next" && !nx) S.planSel = null; if (S.planSel != null && S.planSel !== "next" && !arch) S.planSel = null;
+  if (S.planSel === "next") {
+    const h0 = _trainV12(); const at = h0.indexOf(`<div class="pageh">`), pe = at >= 0 ? h0.indexOf(`</div>`, h0.indexOf(`</p>`, at)) : -1; const head = pe > 0 ? h0.slice(0, pe + 6) : "";
+    const blocks = planBlocks(nx);
+    return head + v12Tabs() + `<section class="card" style="border-color:var(--gold)"><div class="eyebrow">Bald geht's los</div><h3>Dein ${esc(v12Label(nx))}-Plan</h3><p class="small">Dein neuer Plan startet am <b>${fmt(nx.from, { day: "2-digit", month: "2-digit", year: "numeric" })}</b>. Ab dann findest du ihn hier mit allen Übungen. Bis dahin trainierst du ganz normal mit deinem aktuellen Plan.</p>${blocks.length ? `<div class="list">${blocks.map(b => `<div class="li"><div class="grow"><div class="t">${esc(b.name)}</div><div class="s">${b.list.length} Übungen</div></div></div>`).join("")}</div>` : ""}<button class="btn small quiet" data-act="v12Plan" data-i="" style="align-self:flex-start">Zum aktuellen Plan</button></section>`;
+  }
   let h; const real = ib.plan;
   if (arch) { ib.plan = arch; try { h = _trainV12(); } finally { ib.plan = real; } } else h = _trainV12();
   // alte Liste „Frühere Pläne“ entfernen (ersetzt durch die Reiter)
@@ -58,7 +64,7 @@ VIEWS.training = () => {
 // Aus einem früheren Plan trainieren: Start-Knöpfe nutzen den angezeigten Plan
 document.addEventListener("click", e => {
   const el = e.target.closest?.("[data-act]"); if (!el) return; const a = el.dataset.act;
-  if (a === "v12Plan") { e.stopImmediatePropagation(); const v = el.dataset.i; S.planSel = v === "" ? null : +v; render(); window.scrollTo(0, 0); return; }
+  if (a === "v12Plan") { e.stopImmediatePropagation(); const v = el.dataset.i; S.planSel = v === "" ? null : v === "next" ? "next" : +v; render(); window.scrollTo(0, 0); return; }
   if ((a === "startWs" || a === "weekStart") && S.planSel != null) {
     const arch = v12Sel(); if (!arch || !S.inbox) return; const real = S.inbox.plan; S.inbox.plan = arch;
     setTimeout(() => { if (S.inbox && S.inbox.plan === arch) S.inbox.plan = real; }, 0);
